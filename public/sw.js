@@ -23,7 +23,18 @@ self.addEventListener('notificationclick',event=>{
   let url;try{url=new URL(event.notification.data?.href||'/app/notifications',self.location.origin);}catch{return;}
   if(url.origin!==self.location.origin)return;
   event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async clients=>{
-    for(const client of clients){if(new URL(client.url).origin===url.origin){await client.navigate(url.href);return client.focus();}}
+    for(const client of clients){if(new URL(client.url).origin===url.origin){
+      // A ready app acknowledges navigation; older or booting tabs use a full navigation.
+      const handled=await new Promise(resolve=>{
+        const channel=new MessageChannel();
+        const timer=setTimeout(()=>{channel.port1.close();resolve(false);},800);
+        channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();resolve(event.data===true);};
+        try{client.postMessage({type:'pacemate:navigate',href:url.pathname+url.search+url.hash},[channel.port2]);}
+        catch{clearTimeout(timer);channel.port1.close();resolve(false);}
+      });
+      if(!handled)await client.navigate(url.href);
+      return client.focus();
+    }}
     return self.clients.openWindow(url.href);
   }));
 });

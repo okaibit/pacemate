@@ -1,6 +1,7 @@
 <script setup>
 import {reactive,ref,computed,watch,nextTick,onBeforeUnmount} from 'vue';
-import {useRouter} from 'vue-router';
+import {useRouter,useRoute} from 'vue-router';
+import {internalHref} from '../../supabase/functions/pacemate/server/validation.js';
 import {api} from '../api.js';
 import {session,logout} from '../auth.js';
 import {GENDERS,GOALS,LEVELS,ROUTINES,SPORTS,CITIES} from '../options.js';
@@ -9,10 +10,11 @@ import {MODES} from '../foundation/compatibility.js';
 import PhotoManager from '../components/PhotoManager.vue';
 import ProfileCard from '../components/ProfileCard.vue';
 import CityInput from '../components/CityInput.vue';
-import {COUNTRIES,detectCountry} from '../money.js';
+import {detectCountry} from '../money.js';
+import CountryPicker from '../components/CountryPicker.vue';
 import {requestLocation} from '../location.js';
 
-const router=useRouter(),owner=session.user?.id;
+const router=useRouter(),route=useRoute(),owner=session.user?.id;
 const f=reactive({name:session.user?.name||'',birthdate:'',countryCode:detectCountry()||'NG',gender:'',connectionModes:[],interestedIn:[],ageMin:18,ageMax:45,goal:'',sports:[],level:'',routine:'',homeCity:'',currentCity:'',bio:'',photos:[]});
 const step=ref(0),err=ref(''),busy=ref(false),photoBusy=ref(false),title=ref(null);
 const cur=computed(()=>ONBOARDING_STEPS[step.value]);
@@ -44,7 +46,7 @@ async function next(){
   const {profile}=await api('/api/me',{method:'PUT',body:onboardingPayload(f),expectedUserId:owner});
   if(!active||session.user?.id!==owner)return;
   session.profile=profile;session.profileError='';
-  await router.replace('/app/discover');
+  await router.replace(route.query.next?internalHref(route.query.next):'/app/discover');
  }catch(error){if(active&&session.user?.id===owner)err.value=error.message;}
  finally{if(active)busy.value=false;}
 }
@@ -83,7 +85,7 @@ async function signOut(){if(locked.value)return;try{await logout();await router.
      <template v-else-if="cur.key==='sports'"><p class="selection-count" aria-live="polite">{{ f.sports.length }} of 8 selected</p><div class="sports" role="group" aria-label="Sports"><button v-for="sport in SPORTS" :key="sport" type="button" :aria-pressed="f.sports.includes(sport)" :disabled="f.sports.length>=8&&!f.sports.includes(sport)" @click="toggle(f.sports,sport,8)">{{ sport }}</button></div></template>
      <div v-else-if="cur.key==='level'" class="options"><button v-for="level in LEVELS" :key="level" type="button" :aria-pressed="f.level===level" @click="f.level=f.level===level?'':level">{{ level }}</button></div>
      <div v-else-if="cur.key==='routine'" class="options"><button v-for="routine in ROUTINES" :key="routine" type="button" :aria-pressed="f.routine===routine" @click="f.routine=f.routine===routine?'':routine">{{ routine }}</button></div>
-     <template v-else-if="cur.key==='city'"><label class="field"><span>Country or territory</span><select v-model="f.countryCode"><option v-for="country in COUNTRIES" :key="country.code" :value="country.code">{{country.name}}</option></select></label><button type="button" class="location-button" :disabled="locked" @click="useLocation">{{ locationBusy?'Finding your city…':'Use my location' }}</button><p class="location-copy">With your permission, we use your location once to suggest a city. Coordinates are not saved to your profile.</p><p v-if="locationNotice" class="location-copy" role="status">{{ locationNotice }}</p><label class="field"><span>Home city</span><CityInput v-model="f.homeCity"/></label><details><summary>I'm currently in another city</summary><label class="field"><span>Current city</span><CityInput v-model="f.currentCity"/></label></details></template>
+     <template v-else-if="cur.key==='city'"><div class="field"><span>Country or territory</span><CountryPicker v-model="f.countryCode" :disabled="locked"/></div><button type="button" class="location-button" :disabled="locked" @click="useLocation">{{ locationBusy?'Finding your city…':'Use my location' }}</button><p class="location-copy">With your permission, we use your location once to suggest a city. Coordinates are not saved to your profile.</p><p v-if="locationNotice" class="location-copy" role="status">{{ locationNotice }}</p><label class="field"><span>Home city</span><CityInput v-model="f.homeCity"/></label><details><summary>I'm currently in another city</summary><label class="field"><span>Current city</span><CityInput v-model="f.currentCity"/></label></details></template>
      <PhotoManager v-else-if="cur.key==='photos'" v-model="f.photos" @busy="photoBusy=$event" class="photos"/>
      <template v-else-if="cur.key==='bio'"><textarea v-model="f.bio" maxlength="500" rows="5" aria-label="About you" placeholder="A little about you"></textarea><p class="character-count">{{ f.bio.length }}/500</p></template>
      <div v-else-if="cur.key==='review'" class="review"><ProfileCard :person="preview"/><button type="button" class="text-button" @click="step=0;err=''">Edit your answers</button></div>

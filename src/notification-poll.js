@@ -13,10 +13,10 @@ export function notificationPoll({request,currentUser,visible,onBadges,onInbox,o
    request('/api/notifications',{expectedUserId:user}).then(data=>{
     if(!valid())return;
     const items=data.items||[];
-    const fresh=items.find(item=>!seen.has(item.id)&&!item.readAt&&item.kind==='message'&&item.href!==currentPath());
+    const fresh=items.filter(item=>!seen.has(item.id)&&!item.readAt&&['message','match'].includes(item.kind)&&(item.kind==='match'||item.href!==currentPath()));
     for(const item of items)seen.add(item.id);
     // The initial inbox is history, not a newly arrived message.
-    if(initialized&&fresh)onMessage(fresh);
+    if(initialized)for(const item of fresh.slice().reverse())onMessage(item);
     initialized=true;
     if(seen.size>500)seen=new Set(items.map(item=>item.id));
     onInbox(data);

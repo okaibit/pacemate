@@ -258,3 +258,12 @@ test('tabs serialize refresh rotation with Web Locks and reuse the freshly persi
  const a=createAuthClient(options),b=createAuthClient(options);storage.setItem(a.storageKey,JSON.stringify({...tokens(),expires_at:1}));
  const [first,second]=await Promise.all([a.getSession(),b.getSession()]);assert.equal(calls,1);assert.equal(first.access_token,'rotated');assert.equal(second.access_token,'rotated');
 });
+
+test('OAuth preserves notification destinations and rejects external redirect paths',async()=>{
+ for(const [next,expected] of [['/app/matches/42','/app/matches/42'],['/app/events?event=7','/app/events'],['//evil.test','/'],['https://evil.test','/'],['/app/\\evil.test','/']]){
+  const {client,location}=setup(async()=>Response.json({}));await client.oauth('google',next);
+  const redirect=new URL(new URL(location.destination).searchParams.get('redirect_to'));
+  assert.equal(redirect.origin,location.origin);assert.equal(redirect.pathname,expected);
+  if(next.includes('event=7'))assert.equal(redirect.searchParams.get('event'),'7');
+ }
+});

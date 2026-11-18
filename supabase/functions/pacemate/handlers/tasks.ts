@@ -163,7 +163,7 @@ export default async (req: Request) => {
   await rateLimit("system", "dispatch", 1, 50);
   const started = Date.now();
   await rows(
-    `SELECT public.pacemate_notify(r.user_id,'session','Your session starts soon',e.title,'/app/events',
+    `SELECT public.pacemate_notify(r.user_id,'session','Your session starts soon',e.title,'/app/events?event='||e.id,
     'reminder:'||e.id||':'||public.pacemate_next_event(e.starts_at,e.timezone,e.weekly)::text||':'||r.user_id,e.host_id)
     FROM public.events e JOIN public.rsvps r ON r.event_id=e.id WHERE e.cancelled_at IS NULL
     AND public.pacemate_next_event(e.starts_at,e.timezone,e.weekly) BETWEEN now()+interval '45 minutes' AND now()+interval '75 minutes'`,

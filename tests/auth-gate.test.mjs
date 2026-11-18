@@ -20,7 +20,7 @@ await import('data:text/javascript;base64,'+Buffer.from(output.output[0].code).t
 
 test('authenticated members without server acknowledgement are sent to Auth before onboarding or Discover',()=>{
  Object.assign(fixture.session,{user:{id:'google-member'},profile:{id:'google-member'},adultTermsAccepted:false});
- for(const path of ['/onboarding','/app/discover'])assert.equal(fixture.guard({path,fullPath:path,meta:{auth:true},matched:[{meta:{profile:path.startsWith('/app')}}]}),'/login');
+ for(const path of ['/onboarding','/app/discover'])assert.deepEqual(fixture.guard({path,fullPath:path,meta:{auth:true},matched:[{meta:{profile:path.startsWith('/app')}}]}),{path:'/login',query:{next:path}});
  assert.equal(fixture.guard({path:'/login',meta:{guest:true},matched:[]}),undefined);
  assert.equal(fixture.guard({path:'/terms',meta:{},matched:[]}),undefined);
 });

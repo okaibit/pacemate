@@ -7,7 +7,7 @@ import {EVENT_KINDS,CITIES,REGIONS,regionOf} from '../options.js';
 import Avatar from '../components/Avatar.vue';
 
 const route=useRoute();
-const list=ref([]),cities=ref([]),clubs=ref([]),city=ref(''),region=ref(startRegion()),loading=ref(true),error=ref(''),creating=ref(false),busy=ref(false),formError=ref(''),editing=ref(null),hasMore=ref(false),pending=ref(new Set());
+const list=ref([]),cities=ref([]),clubs=ref([]),city=ref(''),region=ref(route.query.event?'':startRegion()),loading=ref(true),error=ref(''),creating=ref(false),busy=ref(false),formError=ref(''),editing=ref(null),hasMore=ref(false),pending=ref(new Set());
 function startRegion(){const r=regionOf(session.profile?.currentCity);return r&&r!=='Other'?r:'';}
 const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
 const blank=()=>({title:'',kind:'Run',city:session.profile.currentCity,location:'',startsAt:'',weekly:false,capacity:'',description:'',clubId:''});
@@ -16,6 +16,7 @@ async function load(append=false){
   const token=++sequence;loading.value=true;error.value='';
   try{
     const params=new URLSearchParams({city:city.value,region:region.value,offset:String(append?list.value.length:0)});
+    if(route.query.event)params.set('event',String(route.query.event));
     const r=await api('/api/events?'+params);
     if(token!==sequence)return;
     cities.value=r.cities;hasMore.value=r.hasMore;list.value=append?[...list.value,...r.events]:r.events;
@@ -23,6 +24,7 @@ async function load(append=false){
 }
 async function loadClubs(){try{const result=await api('/api/clubs?owned=1');clubs.value=result.clubs||[];}catch{clubs.value=[];}}
 onMounted(()=>{initialized=true;load().then(()=>{if(region.value&&!city.value&&!list.value.length&&!error.value)region.value='';});loadClubs();});
+watch(()=>route.query.event,()=>{city.value='';region.value='';load();});
 watch([city,region],()=>{if(initialized)load();});
 const regions=computed(()=>[...Object.keys(REGIONS),'Other'].filter(r=>cities.value.some(c=>regionOf(c)===r)));
 const regionCities=computed(()=>cities.value.filter(c=>!region.value||regionOf(c)===region.value));
@@ -46,10 +48,11 @@ const time=e=>formatEventTime(e.startsAt,e.timezone);
 </script>
 <template>
   <div class="sessions-page"><div class="row heading"><div><h1>Explore</h1></div><button class="btn sm" @click="creating?creating=false:start()">{{ creating?'Close':'+ Host' }}</button></div>
+    <RouterLink v-if="route.query.event" to="/app/events" class="link small">All sessions</RouterLink>
     <nav class="seg" aria-label="Explore sections"><span class="on" aria-current="page">Events</span><RouterLink to="/app/run-clubs">Run clubs</RouterLink></nav>
     <form v-if="creating" class="card stack session-form" @submit.prevent="save"><h2>{{ editing?'Edit session':'Host a session' }}</h2><label class="field"><span>Title</span><input v-model="f.title" maxlength="80" required></label><div class="row"><label class="field grow"><span>Activity</span><select v-model="f.kind"><option v-for="kind in EVENT_KINDS" :key="kind">{{ kind }}</option></select></label><label class="field grow"><span>City</span><input v-model="f.city" list="event-cities" maxlength="60" required></label></div><datalist id="event-cities"><option v-for="c in CITIES" :key="c" :value="c"/></datalist><label v-if="clubs.length" class="field"><span>Add this session to a run club</span><select v-model="f.clubId"><option value="">No club</option><option v-for="club in clubs" :key="club.id" :value="String(club.id)">{{club.name}} · {{club.city}}</option></select></label><label class="field"><span>Meeting point</span><input v-model="f.location" maxlength="120" required></label><div class="row"><label class="field grow"><span>Starts · {{ tz }}</span><input v-model="f.startsAt" type="datetime-local" required></label><label class="field" style="width:130px"><span>Capacity</span><input v-model="f.capacity" type="number" min="2" max="500" placeholder="No limit"></label></div><label class="row"><input v-model="f.weekly" type="checkbox"> Repeat weekly</label><label class="field"><span>Details</span><textarea v-model="f.description" maxlength="1000"></textarea></label><p v-if="formError" class="err" role="alert">{{ formError }}</p><button class="btn" :disabled="busy">{{ busy?'Saving…':editing?'Save changes':'Publish' }}</button></form>
     <div class="chips filters"><button class="chip" :aria-pressed="!region" @click="region='';city=''">Worldwide</button><button v-for="r in regions" :key="r" class="chip" :aria-pressed="region===r" @click="region=r;city=''">{{ r }}</button></div><select v-model="city" aria-label="Filter by city" class="city"><option value="">All cities</option><option v-for="c in regionCities" :key="c">{{ c }}</option></select>
-    <p v-if="error" class="err" role="alert">{{ error }}</p><div v-if="loading&&!list.length"  class="spinner"></div><div v-else-if="!list.length" class="card"><p>No sessions here yet.</p><button class="btn sm" @click="start">Host a session</button></div>
+    <p v-if="error" class="err" role="alert">{{ error }}</p><div v-if="loading&&!list.length"  class="spinner"></div><div v-else-if="!list.length" class="card"><p>{{ route.query.event?'This session was cancelled or is no longer available.':'No sessions here yet.' }}</p><button class="btn sm" @click="start">Host a session</button></div>
     <ul class="sessions"><li v-for="e in list" :key="e.id" class="card event"><div class="when"><b>{{ time(e).day }}</b><span>{{ time(e).time }}</span></div><div class="grow"><div class="row"><span class="tag hot">{{ e.kind }}</span><span v-if="!e.host" class="tag">Suggested</span><span v-if="e.weekly" class="tag">Weekly</span></div><h2>{{ e.title }}</h2><p class="mute small">{{ e.city }} · {{ e.location }}</p><p v-if="e.description" class="details">{{ e.description }}</p><div class="row"><div class="faces"><Avatar v-for="a in e.attendees" :key="a.id" :person="a" :size="28"/></div><span class="mute small">{{ e.going===0?(e.host?'Be the first to join':'No host yet · be the first to join'):`${e.going} going` }}<span v-if="e.capacity"> · {{ Math.max(0,e.capacity-e.going) }} places left</span></span></div><div class="row actions"><button class="btn sm" :class="{ghost:e.mine}" :disabled="pending.has(e.id)||(!e.mine&&e.capacity&&e.going>=e.capacity)" @click="rsvp(e)">{{ e.mine?'Leave':e.capacity&&e.going>=e.capacity?'Full':'Join' }}</button><RouterLink v-if="e.mine||e.isHost" class="btn ghost sm" :to="`/app/events/${e.id}/chat`">Chat</RouterLink><button v-if="e.isHost" class="link small" @click="edit(e)">Edit</button><button v-if="e.isHost" class="link small danger" :disabled="pending.has(e.id)" @click="cancel(e)">Cancel session</button></div></div></li></ul><button v-if="hasMore" class="btn ghost block" :disabled="loading" @click="load(true)">{{ loading?'Loading…':'More sessions' }}</button>
   </div>
 </template>

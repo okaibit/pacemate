@@ -50,7 +50,7 @@ router.beforeEach((to) => {
   if (session.callback === "error" && to.path !== "/login") return "/login";
   if (session.user && session.callback === "recovery" && to.path !== "/reset-password") return "/reset-password";
   const signedIn = !!session.user;
-  if (signedIn && !session.adultTermsAccepted && (to.meta.auth || to.path === "/") && to.path !== "/reset-password") return "/login";
+  if (signedIn && !session.adultTermsAccepted && (to.meta.auth || to.path === "/") && to.path !== "/reset-password") return { path: "/login", query: { next: to.fullPath } };
   if (to.meta.admin && !session.profile?.isAdmin) return "/app/discover";
   if (session.profile?.suspended && to.path.startsWith("/app/") && !["/app/profile", "/app/plus"].includes(to.path)) return "/app/profile";
   if (to.meta.auth && !signedIn) return { path: "/login", query: { next: to.fullPath } };

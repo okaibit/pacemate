@@ -140,9 +140,9 @@ export function createAuthClient({ url, key, storage, transactionStorage = stora
       finally { transactionStorage.removeItem(transactionKey); persist(null, "SIGNED_OUT"); }
     },
     getSettings: () => request("/settings", { method: "GET" }),
-    async oauth(provider) {
+    async oauth(provider, next = "/") {
       assertConfigured();
-      const { transaction, redirect } = begin("oauth");
+      const { transaction, redirect } = begin("oauth", typeof next === "string" && next.startsWith("/app/") && !next.includes("\\") ? next : "/");
       try {
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(transaction.verifier)));
         const challenge = btoa(String.fromCharCode(...digest)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");

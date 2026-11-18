@@ -28,3 +28,9 @@ test('late responses cannot update a different account or an unmounted app',asyn
  const pending=[];const next=notificationPoll({request:()=>new Promise(r=>pending.push(r)),currentUser:()=>user,visible:()=>true,currentPath:()=>'',onBadges:()=>updates++,onInbox:()=>updates++,onMessage:()=>updates++});
  const running=next.refresh();user='b';pending.forEach(r=>r({items:[],unread:0}));await running;assert.equal(updates,0);
 });
+test('new matches and messages each announce once, oldest first, while read notices stay silent',async()=>{
+ const {state,poll}=fixture();await poll.refresh();
+ state.items=[message(3),{id:2,kind:'match',href:'/app/matches/2'}, {...message(1),readAt:'now'}];
+ await poll.refresh();await poll.refresh();
+ assert.deepEqual(state.messages.map(item=>item.id),[2,3]);
+});

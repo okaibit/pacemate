@@ -6,7 +6,7 @@ import {rolldown} from 'rolldown';
 const fixture=globalThis.__authOptions={providers:{google:true},settingsError:false,oauthError:false,redirects:[],session:{},ackRequests:[],navigation:[],ackError:false};
 const {descriptor}=parse(readFileSync('src/views/Auth.vue','utf8'));
 const script=compileScript(descriptor,{id:'auth-options'}).content;
-const built=await rolldown({input:'auth-options',plugins:[{name:'offline-auth-options',resolveId(id){if(id==='auth-options')return '\0auth-view';if(['vue','vue-router','../supabase.js','../auth.js','../api.js','../components/Modal.vue'].includes(id))return '\0fixture:'+id;},load(id){
+const built=await rolldown({input:'auth-options',plugins:[{name:'offline-auth-options',resolveId(id){if(id==='../../supabase/functions/pacemate/server/validation.js')return new URL('../supabase/functions/pacemate/server/validation.js',import.meta.url).pathname;if(id==='auth-options')return '\0auth-view';if(['vue','vue-router','../supabase.js','../auth.js','../api.js','../components/Modal.vue'].includes(id))return '\0fixture:'+id;},load(id){
  if(id==='\0auth-view')return script;
  if(id==='\0fixture:vue')return 'export const ref=value=>({value});export const computed=fn=>({get value(){return fn();}});export const watch=()=>{};export const onMounted=()=>{};';
  if(id==='\0fixture:vue-router')return 'export const useRoute=()=>({query:{}});export const useRouter=()=>({push(){},replace:path=>globalThis.__authOptions.navigation.push(path)});';

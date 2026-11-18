@@ -4,6 +4,7 @@ import { useRouter, useRoute } from "vue-router";
 import { login, signup, requestPasswordRecovery, oauthLogin, getSettings } from "../supabase.js";
 import { session, loadProfile } from "../auth.js";
 import { api } from "../api.js";
+import { internalHref } from "../../supabase/functions/pacemate/server/validation.js";
 import Modal from "../components/Modal.vue";
 
 const props = defineProps({ mode: String });
@@ -23,7 +24,7 @@ function chooseEmail(){emailMethod.value=true;err.value="";}
 
 async function retryProfile() {
   busy.value = true; err.value = "";
-  try { await loadProfile(); session.notice="";router.replace(!session.adultTermsAccepted ? "/login" : session.profile ? "/app/discover" : "/onboarding"); }
+  try { await loadProfile(); session.notice="";router.replace(!session.adultTermsAccepted ? "/login" : session.profile ? (route.query.next ? internalHref(route.query.next) : "/app/discover") : "/onboarding"); }
   catch (e) { err.value = e.message; }
   finally { busy.value = false; }
 }
@@ -39,7 +40,7 @@ async function acceptTerms() {
     await loadProfile();
     if (session.user?.id !== owner) throw new Error("Your account changed. Refresh this page.");
     if (!session.adultTermsAccepted) throw new Error("Could not verify your acknowledgement. Please try again.");
-    await router.replace(session.profile ? "/app/discover" : "/onboarding");
+    await router.replace(session.profile ? (route.query.next ? internalHref(route.query.next) : "/app/discover") : "/onboarding");
   } catch (e) { err.value = explain(e); }
   finally { busy.value = false; }
 }
@@ -66,14 +67,14 @@ async function startOAuth(provider) {
   err.value = ""; session.notice = "";
   if (props.mode === "signup" && !adult.value) { err.value = "Accept the terms and confirm you are 18 or older."; return; }
   busy.value = true;
-  try { await oauthLogin(provider); } catch (e) { err.value = explain(e); busy.value = false; }
+  try { await oauthLogin(provider, route.query.next ? internalHref(route.query.next) : "/"); } catch (e) { err.value = explain(e); busy.value = false; }
 }
 
 async function finish(user) {
   session.user = user;
   await loadProfile();
-  const next = typeof route.query.next === "string" && route.query.next.startsWith("/") ? route.query.next : "/app/discover";
-  router.replace(!session.adultTermsAccepted ? "/login" : session.profile ? next : "/onboarding");
+  const next = route.query.next ? internalHref(route.query.next) : "/app/discover";
+  router.replace(!session.adultTermsAccepted ? {path:"/login",query:{next}} : session.profile ? next : {path:"/onboarding",query:{next}});
 }
 
 async function submit() {

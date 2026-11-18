@@ -9,6 +9,8 @@ export default handle(async(req,ctx)=>{
     const viewer=(await getUser(req))?.id||'';
     const params=new URL(req.url).searchParams,city=params.get('city')?.slice(0,60)||'';
     const region=params.get('region')||'';
+    const eventId=params.has('event')?Number(params.get('event')):0;
+    if(!Number.isSafeInteger(eventId)||eventId<0||eventId>2147483647)throw new HttpError(422,'Invalid session.');
     const regionCities=region&&REGIONS[region]?arrayParam(REGIONS[region]):null;
     const limit=Math.min(100,Math.max(1,Number(params.get('limit'))||100));
     const offset=Math.min(10000,Math.max(0,Number(params.get('offset'))||0));
@@ -19,11 +21,11 @@ export default handle(async(req,ctx)=>{
         SELECT p.id,p.name,p.photos[1] AS photo FROM public.rsvps r JOIN public.profiles p ON p.id=r.user_id
         WHERE r.event_id=e.id AND NOT p.suspended AND NOT EXISTS(SELECT 1 FROM public.blocks b WHERE(b.blocker_id=$1 AND b.blocked_id=p.id)OR(b.blocker_id=p.id AND b.blocked_id=$1)) ORDER BY r.created_at LIMIT 6)a),'[]'::json) END AS attendees
       FROM public.events e LEFT JOIN public.profiles p ON p.id=e.host_id
-      WHERE e.cancelled_at IS NULL AND(e.weekly OR e.starts_at>now()-interval '2 hours')
+      WHERE ($8::int=0 OR e.id=$8) AND e.cancelled_at IS NULL AND(e.weekly OR e.starts_at>now()-interval '2 hours')
       AND(e.host_id IS NULL OR NOT p.suspended) AND($2='' OR lower(e.city)=lower($2))
       AND($5::text[] IS NULL OR e.city=ANY($5::text[])) AND(NOT $6 OR NOT e.city=ANY($7::text[]))
       AND NOT EXISTS(SELECT 1 FROM public.blocks b WHERE(b.blocker_id=$1 AND b.blocked_id=e.host_id)OR(b.blocker_id=e.host_id AND b.blocked_id=$1))
-      ORDER BY next_at,e.id LIMIT $3 OFFSET $4`,[viewer,city,limit+1,offset,regionCities,region==='Other',arrayParam(CITIES)]);
+      ORDER BY next_at,e.id LIMIT $3 OFFSET $4`,[viewer,city,limit+1,offset,regionCities,region==='Other',arrayParam(CITIES),eventId]);
     const hasMore=list.length>limit;list.splice(limit);
     const cities=await rows(`SELECT DISTINCT e.city FROM public.events e LEFT JOIN public.profiles p ON p.id=e.host_id WHERE e.cancelled_at IS NULL AND(e.host_id IS NULL OR NOT p.suspended) AND(e.weekly OR e.starts_at>now()-interval '2 hours') ORDER BY e.city`);
     return json({cities:cities.map(c=>c.city),hasMore,events:list.map(e=>({id:e.id,clubId:e.club_id,city:e.city,kind:e.kind,title:e.title,description:e.description,location:e.location,startsAt:e.next_at,originalStartsAt:e.starts_at,timezone:e.timezone,weekly:e.weekly,capacity:e.capacity,going:e.going,mine:e.mine,attendees:e.attendees,host:e.host_id?{id:e.host_id,name:viewer?e.host_name:'A member'}:null,isHost:viewer===e.host_id}))});
@@ -52,7 +54,7 @@ export default handle(async(req,ctx)=>{
       if(!e)throw new HttpError(403,'Only the host can cancel this session.');
       const attendees=await tx.unsafe('SELECT user_id FROM public.rsvps WHERE event_id=$1',[id]);
       await tx.unsafe('UPDATE public.events SET cancelled_at=now(),updated_at=now() WHERE id=$1',[id]);
-      for(const a of attendees)if(a.user_id!==user.id)await notify(tx,a.user_id,'session','Session cancelled',e.title,'/app/events',`cancel:${id}:${a.user_id}`,user.id);
+      for(const a of attendees)if(a.user_id!==user.id)await notify(tx,a.user_id,'session','Session cancelled',e.title,`/app/events?event=${id}`,`cancel:${id}:${a.user_id}`,user.id);
     });return json({ok:true});
   }
   if((req.method==='POST'&&!id)||req.method==='PUT'){
@@ -78,7 +80,7 @@ export default handle(async(req,ctx)=>{
       const attendees=await tx.unsafe('SELECT user_id FROM public.rsvps WHERE event_id=$1',[id]);
       if(capacity!==null&&capacity<attendees.length)throw new HttpError(409,'Capacity cannot be below the number already going.');
       await tx.unsafe(`UPDATE public.events SET city=$1,kind=$2,title=$3,description=$4,location=$5,starts_at=$6,timezone=$7,weekly=$8,capacity=$9,club_id=CASE WHEN $11 THEN $10 ELSE club_id END,updated_at=now() WHERE id=$12`,[...values,Object.hasOwn(b,'clubId'),id]);
-      for(const a of attendees)if(a.user_id!==user.id)await notify(tx,a.user_id,'session','Session updated',values[2] as string,'/app/events',`edit:${id}:${crypto.randomUUID()}:${a.user_id}`,user.id);
+      for(const a of attendees)if(a.user_id!==user.id)await notify(tx,a.user_id,'session','Session updated',values[2] as string,`/app/events?event=${id}`,`edit:${id}:${crypto.randomUUID()}:${a.user_id}`,user.id);
     });return json({ok:true});
   }
   throw new HttpError(405,'Method not allowed');

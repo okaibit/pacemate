@@ -34,6 +34,14 @@ function resize(){windowWidth.value=window.innerWidth;}
 onMounted(()=>window.addEventListener("resize",resize));
 onBeforeUnmount(()=>window.removeEventListener("resize",resize));
 let timer,bannerTimer,stopLive;
+const incomingQueue=[];
+function showNext(){
+ clearTimeout(bannerTimer);
+ incoming.value=incomingQueue.shift()||null;
+ if(incoming.value)bannerTimer=setTimeout(showNext,6000);
+}
+function dismissIncoming(){showNext();}
+function announce(item){incomingQueue.push(item);if(!incoming.value)showNext();}
 function connectLive(){stopLive?.();const owner=session.user?.id;if(!owner)return;
  stopLive=subscribe(`inbox:${owner}`,()=>{if(session.user?.id===owner)refresh();},()=>{},
  [{event:'INSERT',schema:'public',table:'messages'},{event:'UPDATE',schema:'public',table:'messages'}],undefined,{postgresOnly:true});
@@ -43,17 +51,17 @@ const poll=notificationPoll({request:api,currentUser:()=>session.user?.id,
  visible:()=>document.visibilityState==='visible',currentPath:()=>route.path,
  onBadges:data=>{badges.value=data;setUnreadAppBadge(data.unread);if(data.unread)noteMessage();},
  onInbox:data=>{alerts.value=data.unread;if(data.unread)noteMessage();window.dispatchEvent(new CustomEvent('pacemate:inbox',{detail:data}));},
- onMessage:item=>{incoming.value=item;clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>incoming.value=null,6000);}
+ onMessage:announce
 });
 const refresh=()=>poll.refresh();
 onMounted(() => { refresh(); connectLive();timer = setInterval(refresh, 5000); document.addEventListener("visibilitychange", refresh); window.addEventListener('focus',refresh); });
 onBeforeUnmount(() => { stopLive?.();poll.stop();clearInterval(timer);clearTimeout(bannerTimer);document.removeEventListener("visibilitychange", refresh);window.removeEventListener('focus',refresh); });
-watch(() => route.path,()=>{incoming.value=null;refresh();});
-watch(()=>session.user?.id,()=>{incoming.value=null;setUnreadAppBadge(0);alerts.value=0;badges.value={unread:0,likesYou:0};connectLive();refresh();});
+watch(() => route.path,()=>{incomingQueue.length=0;incoming.value=null;clearTimeout(bannerTimer);refresh();});
+watch(()=>session.user?.id,()=>{incomingQueue.length=0;clearTimeout(bannerTimer);incoming.value=null;setUnreadAppBadge(0);alerts.value=0;badges.value={unread:0,likesYou:0};connectLive();refresh();});
 </script>
 <template>
   <div class="shell" :class="{'in-chat':directChat}"><PushPrompt/>
-    <aside v-if="incoming" class="incoming-message" role="status" aria-live="polite"><RouterLink :to="internalHref(incoming.href)" @click="incoming=null">{{ incoming.title || 'New message' }}<span>Open conversation</span></RouterLink><button type="button" aria-label="Dismiss notification" @click="incoming=null">×</button></aside>
+    <aside v-if="incoming" class="incoming-message" role="status" aria-live="polite"><RouterLink :to="internalHref(incoming.href)" @click="dismissIncoming">{{ incoming.title || (incoming.kind==='match'?'You have a new match':'New message') }}<span>{{ incoming.kind==='match'?'Say hello':'Open conversation' }}</span></RouterLink><button type="button" aria-label="Dismiss notification" @click="dismissIncoming">×</button></aside>
     <header v-if="!directChat" class="hdr">
       <div class="narrow inner">
         <RouterLink to="/app/discover" class="logo brand-lockup"><img class="brand-mark" src="/logo-mark.svg" alt="" aria-hidden="true">Pacemate</RouterLink>
@@ -139,7 +147,7 @@ watch(()=>session.user?.id,()=>{incoming.value=null;setUnreadAppBadge(0);alerts.
 </style>
 
 <style scoped>
-.incoming-message{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;right:16px;max-width:440px;margin:0 auto;z-index:60;display:flex;align-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 16px}.incoming-message a{flex:1;text-decoration:none;font-weight:700}.incoming-message span{display:block;color:var(--mute);font-weight:400;font-size:12px;margin-top:4px}.incoming-message button{background:none;border:0;color:var(--ink);font-size:24px;min-width:44px;min-height:44px}
+.incoming-message{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;right:16px;max-width:440px;margin:0 auto;z-index:60;display:flex;align-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:0;padding:12px 16px}.incoming-message a{flex:1;text-decoration:none;font-weight:700}.incoming-message span{display:block;color:var(--mute);font-weight:400;font-size:12px;margin-top:4px}.incoming-message button{background:none;border:0;color:var(--ink);font-size:24px;min-width:44px;min-height:44px}
 </style>
 
 <style scoped>.body:has(:deep(.discover-page.has-profile)){padding-bottom:0}</style>
