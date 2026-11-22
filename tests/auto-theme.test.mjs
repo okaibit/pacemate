@@ -34,7 +34,7 @@ test('theme is applied in the HTML head and the offline fallback uses the same s
  assert.ok(readFileSync('public/offline.html','utf8').includes('src="/auto-theme.js"'));
 });
 test('color token contracts preserve high-contrast primary actions and the dark Plus promotion',()=>{
- const css=readFileSync('src/styles.css','utf8');assert.match(css,/--bg:#F5F2EB/);assert.match(css,/--bg:#0D1B15/);assert.match(css,/--card:#14261E/);assert.match(css,/--line:rgba\(255,255,255,0.08\)/);
+ const css=readFileSync('src/styles.css','utf8');assert.match(css,/--bg:#F5F2EB/);assert.match(css,/--bg:#0D1B15/);assert.match(css,/--card:#14261E/);assert.match(css,/--line:rgba\(255,255,255,0.16\)/);
  assert.ok(!css.includes('prefers-color-scheme'));assert.ok(!readFileSync('src/views/Today.vue','utf8').includes('prefers-color-scheme'));
  const profile=readFileSync('src/views/Profile.vue','utf8');assert.match(profile,/\.plus-feature\{[^}]*background:var\(--premium-bg\);color:var\(--premium-ink\)/);
  assert.match(css,/--premium-bg:#0D1B15;--premium-ink:#FFFFFF/);

@@ -2,7 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "trypacemate",
   "compatibility_date": "2026-11-07",
+  "main": "worker.js",
+  "vars": { "PRODUCTION_HOSTNAME": "trypacemate.omejeelijahokai02.workers.dev" },
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": true,
     "directory": "./dist",
     "not_found_handling": "single-page-application"
   },

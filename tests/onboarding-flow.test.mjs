@@ -15,11 +15,12 @@ const built=await rolldown({input:'onboarding-fixture',plugins:[{name:'onboardin
  if(id==='../options.js')return resolve('src/options.js');
  if(id==='../onboarding.js')return resolve('src/onboarding.js');
  if(id==='../foundation/compatibility.js')return resolve('src/foundation/compatibility.js');
+ if(id==='../../supabase/functions/pacemate/server/validation.js')return resolve('supabase/functions/pacemate/server/validation.js');
  if(id==='../location.js')return '\0fixture:location';
 },load(id){
  if(id==='\0onboarding')return script;
  if(id==='\0fixture:vue')return 'export const reactive=value=>value;export const ref=value=>({value});export const computed=fn=>({get value(){return fn();}});export const watch=()=>{};export const nextTick=async()=>{};export const onBeforeUnmount=fn=>globalThis.__onboardingFlow.dispose.push(fn);';
- if(id==='\0fixture:vue-router')return 'export const useRouter=()=>({replace:async path=>globalThis.__onboardingFlow.navigation.push(path)});';
+ if(id==='\0fixture:vue-router')return 'export const useRoute=()=>({query:{}});export const useRouter=()=>({replace:async path=>globalThis.__onboardingFlow.navigation.push(path)});';
  if(id==='\0fixture:location')return 'export const requestLocation=()=>new Promise((resolve,reject)=>globalThis.__onboardingFlow.locations.push({resolve,reject}));';
  if(id==='\0fixture:../api.js')return 'export const api=(path,options)=>new Promise((resolve,reject)=>globalThis.__onboardingFlow.pending.push({path,options,resolve,reject}));';
  if(id==='\0fixture:../auth.js')return 'export const session=globalThis.__onboardingFlow.session;export const logout=async()=>{};';

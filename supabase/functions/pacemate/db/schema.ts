@@ -167,6 +167,9 @@ export const events = pgTable("events", {
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
   timezone: text().notNull().default("UTC"),
   weekly: boolean().notNull().default(false),
+  pace: text().notNull().default(""),
+  distance: text().notNull().default(""),
+  level: text().notNull().default(""),
   capacity: integer(),
   clubId: integer("club_id").references(() => runClubs.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull()

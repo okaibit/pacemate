@@ -7,24 +7,22 @@ const landing=await readFile(new URL('../src/views/Landing.vue',import.meta.url)
 const discover=await readFile(new URL('../src/views/Discover.vue',import.meta.url),'utf8');
 const auth=await readFile(new URL('../src/views/Auth.vue',import.meta.url),'utf8');
 
-test('public positioning leads with sports dating and keeps other intentions available',()=>{
- assert.match(landing,/Sports dating, at your pace/);
- assert.match(landing,/Date someone<br>who shares/);
- assert.match(landing,/Play and friendship are here too/);
- assert.match(landing,/connection-modes[^\n]*Dating.*Training partner.*Friendship/);
+test('public positioning leads with the primary tagline and keeps other intentions available',()=>{
+ assert.match(landing,/<h1>Find someone who shares your <em>pace<\/em><\/h1>/);
+ assert.match(landing,/Meet through sport, friendship, or a spark/);
  assert.match(auth,/signup: "Meet someone who shares your pace\."/);
  assert.match(DESCRIPTIONS['/signup'],/meet dates through shared sports/i);
 });
 
 test('activities are presented as ways to meet, not a prerequisite for dating',()=>{
- assert.match(landing,/A way to meet/);
- assert.match(landing,/local sessions and activities that give a good conversation somewhere to begin/);
- assert.match(landing,/Explore activities/);
+ assert.match(landing,/Or meet at a group session first/);
+ assert.match(landing,/to="\/sessions">All sessions/);
  assert.doesNotMatch(landing,/attendance|required to match/i);
 });
 
-test('search metadata reflects dating-first positioning and retains broader options',()=>{
- assert.match(DEFAULT_TITLE,/sports dating/i);
+test('search metadata uses the primary tagline and mentions sessions',()=>{
+ assert.equal(DEFAULT_TITLE,"Find someone who shares your pace");
+ assert.match(DEFAULT_DESCRIPTION,/local sessions/);
  assert.match(DEFAULT_DESCRIPTION,/shared sports/);
  assert.match(DEFAULT_DESCRIPTION,/friendship and training partners/);
  assert.match(FAQ.find(item=>item.q==='What is Pacemate?').a,/sports dating app/i);

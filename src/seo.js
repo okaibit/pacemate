@@ -2,16 +2,21 @@
 // (per-page meta tags) and vite.config.js (structured data + crawlable HTML).
 export const SITE_URL = "https://trypacemate.omejeelijahokai02.workers.dev";
 export const SITE_NAME = "Pacemate";
-export const DEFAULT_TITLE = "Pacemate: sports dating for athletes and active singles";
+export const DEFAULT_TITLE = "Find someone who shares your pace";
 export const DEFAULT_DESCRIPTION =
-  "Meet dates through shared sports, interests and local activities. Discover people nearby or while travelling, with separate options for friendship and training partners.";
+  "Meet through shared sports and local sessions. Find dates, friendship and training partners on Pacemate.";
 
 // Written as direct question/answer pairs so search engines and AI answer
 // engines can quote them.
+export const SESSIONS_FAQ = {
+  q: "How do sessions work?",
+  a: "Browse sessions by city and sign in to join or host one. Members can post a one-off or weekly session, and run club organisers can list sessions for their club. Cards marked Example are demo listings.",
+};
+
 export const FAQ = [
   {
     q: "What is Pacemate?",
-    a: "Pacemate is a sports dating app for adults. Meet dates through shared sports, interests and local activities. You can also choose friendship or training partner connections.",
+    a: "Pacemate is a sports dating app for adults. Meet dates through shared sports, interests and local sessions. You can also choose friendship or training partner connections.",
   },
   {
     q: "Is Pacemate free?",
@@ -45,6 +50,7 @@ export const FAQ = [
     q: "Can I meet people before I travel?",
     a: "Yes. Basic travel and destination discovery are free, so you can explore connections in a destination city. Plus lets you keep up to five upcoming cities planned at the same time. Available subscription plans and their full billing amounts are shown on the Plus screen.",
   },
+  SESSIONS_FAQ,
 ];
 
 // Per-route descriptions; routes not listed fall back to DEFAULT_DESCRIPTION.

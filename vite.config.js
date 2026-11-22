@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { FAQ, DEFAULT_DESCRIPTION, structuredData } from "./src/seo.js";
+import { FAQ, DEFAULT_TITLE, DEFAULT_DESCRIPTION, structuredData } from "./src/seo.js";
 import prerenderPages from "./scripts/prerender-pages.mjs";
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -13,7 +13,7 @@ function seo() {
     transformIndexHtml(html) {
       const json = JSON.stringify(structuredData()).replace(/</g, "\\u003c");
       const faq = FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("");
-      const fallback = `<main class="prerender"><h1>Pacemate: sports dating, at your pace</h1><p>${esc(DEFAULT_DESCRIPTION)}</p>` +
+      const fallback = `<main class="prerender"><h1>${esc(DEFAULT_TITLE)}</h1><p>${esc(DEFAULT_DESCRIPTION)}</p>` +
         `<p><a href="/signup">Join free</a> · <a href="/login">Log in</a> · <a href="/safety">Safety</a> · <a href="/help">Help</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>` +
         `<h2>Frequently asked questions</h2>${faq}</main>`;
       return html

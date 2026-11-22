@@ -3,6 +3,7 @@ import { session } from "./auth.js";
 import { SITE_URL, DEFAULT_TITLE, DEFAULT_DESCRIPTION, DESCRIPTIONS, INDEXABLE } from "./seo.js";
 
 const routes = [
+  { path: "/sessions", component: () => import("./views/Events.vue"), meta: { title: "Sessions" } },
   { path: "/help", component: () => import("./views/Help.vue"), meta: { title: "Help" } },
   { path: "/chat/:conversationId", redirect: to => `/app/matches/${encodeURIComponent(to.params.conversationId)}` },
   { path: "/", component: () => import("./views/Landing.vue"), meta: { title: "" } },
@@ -21,7 +22,7 @@ const routes = [
       { path: "likes", component: () => import("./views/Likes.vue"), meta: { title: "Likes" } },
       { path: "matches", component: () => import("./views/Matches.vue"), meta: { title: "Matches" } },
       { path: "matches/:id", component: () => import("./views/ChatView.vue"), meta: { title: "Chat", directChat: true } },
-      { path: "events", component: () => import("./views/Events.vue"), meta: { title: "Explore" } },
+      { path: "events", component: () => import("./views/Events.vue"), meta: { title: "Sessions" } },
       { path: "run-clubs", component: () => import("./views/RunClubs.vue"), meta: { title: "Run clubs" } },
       { path: "run-clubs/:id", component: () => import("./views/RunClub.vue"), meta: { title: "Run club" } },
       { path: "settings", component: () => import("./views/Settings.vue"), meta: { title: "Settings" } },
@@ -76,6 +77,8 @@ router.afterEach((to) => {
   setMeta("property", "og:title", title);
   setMeta("property", "og:description", description);
   setMeta("property", "og:url", url);
+  setMeta("name", "twitter:title", title);
+  setMeta("name", "twitter:description", description);
   // Only public marketing pages are indexed; app screens, auth and 404s are not.
   setMeta("name", "robots", INDEXABLE.includes(to.path) ? "index, follow, max-image-preview:large" : "noindex, follow");
   let link = document.head.querySelector('link[rel="canonical"]');

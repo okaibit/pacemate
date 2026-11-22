@@ -27,8 +27,25 @@ export default handle(async(req,ctx)=>{
       AND NOT EXISTS(SELECT 1 FROM public.blocks b WHERE(b.blocker_id=$1 AND b.blocked_id=e.host_id)OR(b.blocker_id=e.host_id AND b.blocked_id=$1))
       ORDER BY next_at,e.id LIMIT $3 OFFSET $4`,[viewer,city,limit+1,offset,regionCities,region==='Other',arrayParam(CITIES),eventId]);
     const hasMore=list.length>limit;list.splice(limit);
-    const cities=await rows(`SELECT DISTINCT e.city FROM public.events e LEFT JOIN public.profiles p ON p.id=e.host_id WHERE e.cancelled_at IS NULL AND(e.host_id IS NULL OR NOT p.suspended) AND(e.weekly OR e.starts_at>now()-interval '2 hours') ORDER BY e.city`);
-    return json({cities:cities.map(c=>c.city),hasMore,events:list.map(e=>({id:e.id,clubId:e.club_id,city:e.city,kind:e.kind,title:e.title,description:e.description,location:e.location,startsAt:e.next_at,originalStartsAt:e.starts_at,timezone:e.timezone,weekly:e.weekly,capacity:e.capacity,going:e.going,mine:e.mine,attendees:e.attendees,host:e.host_id?{id:e.host_id,name:viewer?e.host_name:'A member'}:null,isHost:viewer===e.host_id}))});
+    const cities=await rows(`SELECT e.city,count(DISTINCT e.id)::int AS count,mode() WITHIN GROUP (ORDER BY e.timezone) AS timezone,
+      max(c.latitude) AS latitude,max(c.longitude) AS longitude
+      FROM public.events e LEFT JOIN public.profiles p ON p.id=e.host_id
+      LEFT JOIN public.city_coordinates c ON lower(c.display_name)=lower(e.city)
+      WHERE e.cancelled_at IS NULL AND(e.host_id IS NULL OR NOT p.suspended)
+      AND(e.weekly OR e.starts_at>now()-interval '2 hours')
+      AND NOT EXISTS(SELECT 1 FROM public.blocks b WHERE(b.blocker_id=$1 AND b.blocked_id=e.host_id)OR(b.blocker_id=e.host_id AND b.blocked_id=$1))
+      GROUP BY e.city ORDER BY e.city`,[viewer]);
+    const cityDetails=cities.map(c=>({
+      city:c.city,count:c.count,timezone:c.timezone,
+      coordinates:c.latitude==null||c.longitude==null?null:[Number(c.latitude),Number(c.longitude)],
+    }));
+    return json({cities:cities.map(c=>c.city),cityDetails,hasMore,events:list.map(e=>({
+      id:e.id,clubId:e.club_id,city:e.city,kind:e.kind,title:e.title,description:e.description,location:e.location,
+      startsAt:e.next_at,originalStartsAt:e.starts_at,timezone:e.timezone,weekly:e.weekly,capacity:e.capacity,
+      going:e.going,mine:e.mine,attendees:e.attendees,host:e.host_id?{id:e.host_id,name:viewer?e.host_name:'A member'}:null,
+      isHost:viewer===e.host_id,isExample:e.host_id===null,organiserName:e.host_name,
+      pace:e.pace,distance:e.distance,level:e.level,
+    }))});
   }
   const {user}=await requireProfile(req);
   if(req.method==='POST'&&action==='rsvp'){
@@ -70,16 +87,17 @@ export default handle(async(req,ctx)=>{
       if(!club)throw new HttpError(403,'Only the run club organizer can add sessions to it.');
     }
     const values=[canonCity(str(b.city,60,'City',true)),pick(b.kind,EVENT_KINDS,'activity',true),str(b.title,80,'Title',true),str(b.description,1000,'Details'),str(b.location,120,'Meeting point',true),when.toISOString(),timezone,!!b.weekly,capacity,clubId];
+    const details=['pace','distance','level'].map(key=>Object.hasOwn(b,key)?str(b[key],60,key):null);
     if(!id){
       await rateLimit(user.id,'host-session',10,86400);
-      const e=await transaction(async tx=>{const [e]=await tx.unsafe(`INSERT INTO public.events(city,kind,title,description,location,starts_at,timezone,weekly,capacity,club_id,host_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,[...values,user.id]);await tx.unsafe('INSERT INTO public.rsvps(event_id,user_id) VALUES($1,$2)',[e.id,user.id]);return e;});return json({event:e},201);
+      const e=await transaction(async tx=>{const [e]=await tx.unsafe(`INSERT INTO public.events(city,kind,title,description,location,starts_at,timezone,weekly,capacity,club_id,host_id,pace,distance,level) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,coalesce($12,''),coalesce($13,''),coalesce($14,'')) RETURNING id`,[...values,user.id,...details]);await tx.unsafe('INSERT INTO public.rsvps(event_id,user_id) VALUES($1,$2)',[e.id,user.id]);return e;});return json({event:e},201);
     }
     await transaction(async tx=>{
       const [e]=await tx.unsafe('SELECT * FROM public.events WHERE id=$1 AND host_id=$2 AND cancelled_at IS NULL FOR UPDATE',[id,user.id]);
       if(!e)throw new HttpError(403,'Only the host can edit this session.');
       const attendees=await tx.unsafe('SELECT user_id FROM public.rsvps WHERE event_id=$1',[id]);
       if(capacity!==null&&capacity<attendees.length)throw new HttpError(409,'Capacity cannot be below the number already going.');
-      await tx.unsafe(`UPDATE public.events SET city=$1,kind=$2,title=$3,description=$4,location=$5,starts_at=$6,timezone=$7,weekly=$8,capacity=$9,club_id=CASE WHEN $11 THEN $10 ELSE club_id END,updated_at=now() WHERE id=$12`,[...values,Object.hasOwn(b,'clubId'),id]);
+      await tx.unsafe(`UPDATE public.events SET city=$1,kind=$2,title=$3,description=$4,location=$5,starts_at=$6,timezone=$7,weekly=$8,capacity=$9,club_id=CASE WHEN $11 THEN $10 ELSE club_id END,pace=coalesce($13,pace),distance=coalesce($14,distance),level=coalesce($15,level),updated_at=now() WHERE id=$12`,[...values,Object.hasOwn(b,'clubId'),id,...details]);
       for(const a of attendees)if(a.user_id!==user.id)await notify(tx,a.user_id,'session','Session updated',values[2] as string,`/app/events?event=${id}`,`edit:${id}:${crypto.randomUUID()}:${a.user_id}`,user.id);
     });return json({ok:true});
   }
