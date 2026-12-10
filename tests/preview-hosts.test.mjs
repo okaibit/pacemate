@@ -29,3 +29,13 @@ test("Wrangler invokes the Worker first for static assets", () => {
   assert.equal(config.assets.binding, "ASSETS");
   assert.equal(config.assets.run_worker_first, true);
 });
+
+test("PaceMeet IP suggestion returns only city and country and does not cache it", async () => {
+  const request = new Request("https://pacemate.example/pace-meet-location");
+  request.cf = { city: "Lagos", country: "NG", latitude: "6.5", longitude: "3.3" };
+  const response = await worker.fetch(request, env);
+  assert.deepEqual(await response.json(), { city: "Lagos", country: "NG" });
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  const noCity = await worker.fetch(new Request("https://pacemate.example/pace-meet-location"), env);
+  assert.deepEqual(await noCity.json(), { city: null, country: null });
+});

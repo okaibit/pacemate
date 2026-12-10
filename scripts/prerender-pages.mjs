@@ -8,12 +8,13 @@ import vue from "@vitejs/plugin-vue";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createRouter, createMemoryHistory } from "vue-router";
-import { SITE_URL, DESCRIPTIONS, structuredData } from "../src/seo.js";
+import { SITE_URL, DESCRIPTIONS, structuredData, PACE_MEET_FAVICON, PACE_MEET_TITLE } from "../src/seo.js";
 
 const HELP_DESCRIPTION = "Answers to common questions about using Pacemate, from matching and messages to safety and your account.";
 
 // Titles match the ones in src/router.js, so the page title never changes when the app loads.
 const PAGES = [
+  { path: "/pace-meet", file: "pace-meet.html", title: "PaceMeet", view: "/src/views/PaceMeet.vue" },
   { path: "/privacy", file: "privacy.html", title: "Privacy policy", view: "/src/views/Legal.vue", props: { doc: "privacy" } },
   { path: "/terms", file: "terms.html", title: "Terms of service", view: "/src/views/Legal.vue", props: { doc: "terms" } },
   { path: "/safety", file: "safety.html", title: "Safety tips", view: "/src/views/Legal.vue", props: { doc: "safety" } },
@@ -57,7 +58,7 @@ export default function prerenderPages() {
           app.use(router);
           const body = await renderToString(app);
 
-          const title = `${page.title} · Pacemate`;
+          const title = page.path === "/pace-meet" ? PACE_MEET_TITLE : `${page.title} · Pacemate`;
           const description = DESCRIPTIONS[page.path] || HELP_DESCRIPTION;
           const url = `${SITE_URL}${page.path}`;
           const graph = structuredData();
@@ -66,6 +67,10 @@ export default function prerenderPages() {
           const json = JSON.stringify(graph).replace(/</g, "\\u003c");
 
           let html = template;
+          if (page.path === "/pace-meet") {
+            html = swap(html, /<link rel="icon" href="[^"]*" type="[^"]*">/,
+              `<link rel="icon" href="${PACE_MEET_FAVICON}" type="image/png">`, "favicon");
+          }
           html = swap(html, /<title>[\s\S]*?<\/title>/, `<title>${attr(title)}</title>`, "<title>");
           html = swap(html, /<meta name="description" content="[^"]*">/, `<meta name="description" content="${attr(description)}">`, "meta description");
           html = swap(html, /<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">`, "canonical");

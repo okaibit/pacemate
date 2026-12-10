@@ -1,11 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';import {parse,compileScript} from '@vue/compiler-sfc';import {rolldown} from 'rolldown';
+import {readFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';import {parse,compileScript} from '@vue/compiler-sfc';import {rolldown} from 'rolldown';
 globalThis.document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
 const f=globalThis.__matchLoading={mount:[],dispose:[],pending:[]};
 const {descriptor}=parse(readFileSync('src/views/Matches.vue','utf8'));const script=compileScript(descriptor,{id:'matches-loading'}).content;
-const built=await rolldown({input:'matches-fixture',plugins:[{name:'matches-fixtures',resolveId(id){if(id==='matches-fixture')return '\0matches';if(['vue','../api.js','../auth.js'].includes(id)||id.endsWith('.vue'))return '\0fixture:'+id;},load(id){
+const built=await rolldown({input:'matches-fixture',plugins:[{name:'matches-fixtures',resolveId(id){if(id==='matches-fixture')return '\0matches';if(id==='../pace-meet/meetups.js')return fileURLToPath(new URL('../src/pace-meet/meetups.js',import.meta.url));if(['vue','vue-router','../api.js','../auth.js'].includes(id)||id.endsWith('.vue'))return '\0fixture:'+id;},load(id){
  if(id==='\0matches')return script;
  if(id==='\0fixture:vue')return 'export const ref=value=>({value});export const computed=fn=>({get value(){return fn();}});export const onMounted=fn=>globalThis.__matchLoading.mount.push(fn);export const onBeforeUnmount=fn=>globalThis.__matchLoading.dispose.push(fn);';
+ if(id==='\0fixture:vue-router')return 'export const useRoute=()=>({query:{}});';
  if(id==='\0fixture:../api.js')return 'export const api=()=>new Promise((resolve,reject)=>globalThis.__matchLoading.pending.push({resolve,reject}));';
  if(id==='\0fixture:../auth.js')return 'export const session={user:{id:"me"}};';
  if(id.startsWith('\0fixture:'))return 'export default {};';

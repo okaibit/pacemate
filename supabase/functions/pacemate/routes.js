@@ -6,7 +6,7 @@ const routes = [
   ["chat", /^\/api\/matches\/(\d+)\/chat$/, ["id"]],
   [
     "admin",
-    /^\/api\/admin(?:\/(metrics|reports|blocks|verifications|members|actions)(?:\/([^/]+))?)?$/,
+    /^\/api\/admin(?:\/(metrics|reports|guest-reports|blocks|verifications|members|actions)(?:\/([^/]+))?)?$/,
     ["section", "id"],
   ],
   ["verification", /^\/api\/verification$/, []],
@@ -27,6 +27,7 @@ const routes = [
   ["trips", /^\/api\/trips(?:\/(arrive|dismiss|primary))?$/, ["action"]],
   ["trips", /^\/api\/trips\/([^/]+)$/, ["id"]],
   ["attachments", /^\/api\/matches\/(\d+)\/attachments$/, ["id"]],
+  ["paceMeet", /^\/api\/pace-meet\/(guest|mine|plans|requests|group|private)(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/(join|request|messages|report|block))?)?$/, ["action", "id", "operation"]],
   ["eventchat", /^\/api\/events\/(\d+)\/messages$/, ["id"]],
   ["health", /^\/api\/health$/, []],
   ["stats", /^\/api\/stats$/, []],

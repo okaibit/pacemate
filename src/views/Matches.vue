@@ -1,10 +1,15 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { useRoute } from "vue-router";
+import { personalChatHref } from "../pace-meet/meetups.js";
 import {session} from "../auth.js";
 import { api } from "../api.js";
 import Avatar from "../components/Avatar.vue";
 import TripBadge from "../components/TripBadge.vue";
 
+const route = useRoute();
+const fromPaceMeet = computed(() => route.query.from === "pace-meet");
+const chatHref = id => personalChatHref(id, fromPaceMeet.value);
 const list = ref([]), loading = ref(true), err = ref("");
 const newMatches=computed(()=>list.value.filter(m=>!m.archived&&!m.last));
 const conversations=computed(()=>list.value.filter(m=>!m.archived&&m.last));
@@ -34,7 +39,7 @@ const when = (iso) => {
 </script>
 <template>
   <div class="matches-page">
-    <header class="matches-heading"><h1 class="h">Matches<span>.</span></h1><RouterLink v-if="list.length" to="/app/discover" class="btn ghost sm">Discover</RouterLink></header>
+    <header class="matches-heading"><h1 class="h">{{ fromPaceMeet ? "Personal chats" : "Matches" }}<span>.</span></h1><RouterLink v-if="list.length" to="/app/discover" class="btn ghost sm">Discover</RouterLink></header>
     <div v-if="err" class="match-error" role="alert"><p class="err">{{ err }}</p><button class="btn ghost sm" :disabled="refreshing" @click="load">{{ refreshing?'Retrying…':'Retry' }}</button></div>
     <p v-if="loading" role="status">Loading matches…</p>
     <section v-else-if="!list.length&&!err" class="match-empty">
@@ -46,16 +51,16 @@ const when = (iso) => {
         <circle cx="180" cy="40" r="5" fill="var(--coral)"/>
       </svg>
       <h2>No training partners on your track yet.</h2>
-      <p class="match-empty-copy">Join an active session or drop your pace to get matched with runners nearby.</p>
-      <RouterLink class="btn pacer-cta" to="/app/events">Find your pacer ⚡</RouterLink>
+      <p class="match-empty-copy">{{ fromPaceMeet ? "Connect with someone on PaceMate to start a private chat." : "Join an active session or drop your pace to get matched with runners nearby." }}</p>
+      <RouterLink v-if="fromPaceMeet" class="btn pacer-cta" to="/app/discover">Find a training partner</RouterLink><RouterLink v-else class="btn pacer-cta" to="/app/events">Find your pacer ⚡</RouterLink>
     </section>
     <template v-else-if="list.length">
-    <section v-if="newMatches.length" class="new-matches"><h2>New connections<span>{{ newMatches.length }}</span></h2><div class="match-rail"><RouterLink v-for="m in newMatches" :key="m.id" :to="`/app/matches/${m.id}`" class="new-person"><span class="portrait-ring"><Avatar :person="m.other" :size="76"/></span><b>{{ m.other.name }}</b><span v-if="m.other.sports?.[0]" class="sport-name">{{ m.other.sports[0] }}</span></RouterLink></div></section>
+    <section v-if="newMatches.length" class="new-matches"><h2>New connections<span>{{ newMatches.length }}</span></h2><div class="match-rail"><RouterLink v-for="m in newMatches" :key="m.id" :to="chatHref(m.id)" class="new-person"><span class="portrait-ring"><Avatar :person="m.other" :size="76"/></span><b>{{ m.other.name }}</b><span v-if="m.other.sports?.[0]" class="sport-name">{{ m.other.sports[0] }}</span></RouterLink></div></section>
     <h2 class="messages-title">Messages</h2>
     <p v-if="!conversations.length" class="mute quiet-empty">Say hello to your new connection.</p>
     <ul v-else class="list" aria-label="Conversations">
       <li v-for="m in conversations" :key="m.id">
-        <RouterLink :to="`/app/matches/${m.id}`" class="item" :class="{unseen:m.unread}">
+        <RouterLink :to="chatHref(m.id)" class="item" :class="{unseen:m.unread}">
           <Avatar :person="m.other" :size="64" />
           <div class="grow txt">
             <div class="row" style="justify-content:space-between"><b>{{ m.other.name }} <span v-if="m.unread" class="unread" :aria-label="m.unread + ' unread'">{{ m.unread }}</span></b><span class="mute small">{{ when(m.last?.at || m.createdAt) }}</span></div>
@@ -67,7 +72,7 @@ const when = (iso) => {
           </div><span v-if="m.archived" class="archive-label">Archived</span><span v-else-if="m.intention" class="intention-label">{{ m.intention }}</span>
         </RouterLink>
       </li>
-    </ul><section v-if="archived.length" class="archive-section"><h2>Past connections</h2><ul class="list" aria-label="Archived conversations"><li v-for="m in archived" :key="m.id"><RouterLink :to="`/app/matches/${m.id}`" class="item"><Avatar :person="m.other" :size="64"/><div class="grow txt"><b>{{m.other.name}}</b><div class="mute small preview">{{m.last?.mine?'You: ':''}}{{m.last?.body||'Conversation history'}}</div></div><span class="archive-label">{{m.intention||'Legacy'}}</span></RouterLink></li></ul></section></template>
+    </ul><section v-if="archived.length" class="archive-section"><h2>Past connections</h2><ul class="list" aria-label="Archived conversations"><li v-for="m in archived" :key="m.id"><RouterLink :to="chatHref(m.id)" class="item"><Avatar :person="m.other" :size="64"/><div class="grow txt"><b>{{m.other.name}}</b><div class="mute small preview">{{m.last?.mine?'You: ':''}}{{m.last?.body||'Conversation history'}}</div></div><span class="archive-label">{{m.intention||'Legacy'}}</span></RouterLink></li></ul></section></template>
   </div>
 </template>
 <style scoped>

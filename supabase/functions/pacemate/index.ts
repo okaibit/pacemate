@@ -21,6 +21,7 @@ const loaders = {
   messages: () => import("./handlers/messages.ts"),
   matches: () => import("./handlers/matches.ts"),
   photos: () => import("./handlers/photos.ts"),
+  paceMeet: () => import("./handlers/pace-meet.ts"),
   events: () => import("./handlers/events.ts"),
   clubs: () => import("./handlers/clubs.ts"),
   safety: () => import("./handlers/safety.ts"),
@@ -35,7 +36,7 @@ Deno.serve(async (req: Request) => {
   const headers = {
     "Access-Control-Allow-Origin": origin || "http://localhost:5173",
     "Access-Control-Allow-Headers":
-      "authorization, apikey, content-type, x-client-info",
+      "authorization, apikey, content-type, x-client-info, x-pace-meet-token",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Vary": "Origin",
     "Cache-Control": "no-store",
@@ -103,7 +104,7 @@ Deno.serve(async (req: Request) => {
       (route.handler === "billing" && route.params.action === "webhook") ||
       (route.handler === "notifications" &&
         route.params.action === "unsubscribe") ||
-      route.handler === "stats" ||
+      route.handler === "stats" || route.handler === "paceMeet" ||
       (req.method === "GET" && ["events", "photos"].includes(route.handler));
     if (!publicRequest) {
       const { getUser } = await import("./server/supabase.ts");

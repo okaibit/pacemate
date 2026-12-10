@@ -6,12 +6,11 @@ const fixture=globalThis.__authGate={session:{},guard:null};
 const bundle=await rolldown({input:'src/router.js',plugins:[{
  name:'offline-auth-gate',
  resolveId(id){
-  if(id==='vue-router'||id==='./auth.js'||id==='./seo.js'||id.endsWith('.vue'))return '\0gate:'+id;
+  if(id==='vue-router'||id==='./auth.js'||id.endsWith('.vue'))return '\0gate:'+id;
  },
  load(id){
   if(id==='\0gate:vue-router')return 'export const createWebHistory=()=>({});export const createRouter=()=>({beforeEach:fn=>globalThis.__authGate.guard=fn,afterEach(){}});';
   if(id==='\0gate:./auth.js')return 'export const session=globalThis.__authGate.session;';
-  if(id==='\0gate:./seo.js')return 'export const SITE_URL="",DEFAULT_TITLE="",DEFAULT_DESCRIPTION="",DESCRIPTIONS={},INDEXABLE=[];';
   if(id.startsWith('\0gate:'))return 'export default {};';
  }
 }]});

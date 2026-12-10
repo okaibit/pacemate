@@ -12,8 +12,18 @@ const mark=document.createElement('img');mark.src='/logo-mark.svg';mark.alt='';m
 const message=document.createElement('span');message.textContent='Getting you on track…';
 const track=document.createElement('div');track.className='boot-track';track.setAttribute('aria-hidden','true');
 boot.append(mark,message,track);document.body.append(boot);
-initAuth().finally(async () => {
-  createApp(App).use(router).mount("#app");boot.remove();
+let mounted = false;
+function mountApp() {
+  if (mounted) return;
+  mounted = true;
+  createApp(App).use(router).mount("#app");
+  boot.remove();
+}
+
+const authReady = initAuth();
+if (router.resolve(window.location.pathname).meta.campaign) mountApp();
+authReady.finally(async () => {
+  mountApp();
   await router.isReady();
   navigator.serviceWorker?.addEventListener('message', async event => {
     if(event.data?.type!=='pacemate:navigate')return;

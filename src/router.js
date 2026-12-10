@@ -1,8 +1,10 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { session } from "./auth.js";
-import { SITE_URL, DEFAULT_TITLE, DEFAULT_DESCRIPTION, DESCRIPTIONS, INDEXABLE } from "./seo.js";
+import { SITE_URL, DEFAULT_TITLE, DEFAULT_DESCRIPTION, DESCRIPTIONS, INDEXABLE, PACE_MEET_FAVICON, PACE_MEET_TITLE } from "./seo.js";
 
 const routes = [
+  { path: "/pace-meet", component: () => import("./views/PaceMeet.vue"), meta: { title: "PaceMeet", campaign: true } },
+  { path: "/pace-check", redirect: "/pace-meet", meta: { campaign: true } },
   { path: "/sessions", component: () => import("./views/Events.vue"), meta: { title: "Sessions" } },
   { path: "/help", component: () => import("./views/Help.vue"), meta: { title: "Help" } },
   { path: "/chat/:conversationId", redirect: to => `/app/matches/${encodeURIComponent(to.params.conversationId)}` },
@@ -48,6 +50,7 @@ export const router = createRouter({
 });
 
 router.beforeEach((to) => {
+  if (to.meta.campaign) return;
   if (session.callback === "error" && to.path !== "/login") return "/login";
   if (session.user && session.callback === "recovery" && to.path !== "/reset-password") return "/reset-password";
   const signedIn = !!session.user;
@@ -57,7 +60,13 @@ router.beforeEach((to) => {
   if (to.meta.auth && !signedIn) return { path: "/login", query: { next: to.fullPath } };
   if (to.meta.guest && signedIn && session.adultTermsAccepted && !session.profileError) return session.profile ? "/app/discover" : "/onboarding";
   if (to.matched.some((r) => r.meta.profile) && session.profileError) return { path: "/login", query: { next: to.fullPath } };
-  if (to.matched.some((r) => r.meta.profile) && !session.profile) return "/onboarding";
+  if (to.matched.some((r) => r.meta.profile) && !session.profile) {
+    if ((to.path === "/app/events" && (to.query.host === "1" || to.query.event)) ||
+      (to.query.from === "pace-meet" && to.path === "/app/matches")) {
+      return { path: "/onboarding", query: { next: to.fullPath } };
+    }
+    return "/onboarding";
+  }
   if (to.path === "/onboarding" && session.profile) return "/app/discover";
 });
 
@@ -68,11 +77,17 @@ function setMeta(attr, key, content) {
 }
 
 router.afterEach((to) => {
-  const title = to.meta.title ? `${to.meta.title} · Pacemate` : DEFAULT_TITLE;
+  const paceMeet = to.path === "/pace-meet";
+  const title = paceMeet ? PACE_MEET_TITLE : (to.meta.title ? `${to.meta.title} · Pacemate` : DEFAULT_TITLE);
   const description = DESCRIPTIONS[to.path] || DEFAULT_DESCRIPTION;
   const url = SITE_URL + to.path;
   const known = to.matched.length && !to.matched.some((r) => r.path === "/:rest(.*)*");
   document.title = title;
+  const icon = document.head.querySelector('link[rel="icon"]');
+  if (icon) {
+    icon.setAttribute("href", paceMeet ? PACE_MEET_FAVICON : "/favicon.svg?v=leaf-1");
+    icon.setAttribute("type", paceMeet ? "image/png" : "image/svg+xml");
+  }
   setMeta("name", "description", description);
   setMeta("property", "og:title", title);
   setMeta("property", "og:description", description);

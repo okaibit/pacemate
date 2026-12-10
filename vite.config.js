@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { FAQ, DEFAULT_TITLE, DEFAULT_DESCRIPTION, structuredData } from "./src/seo.js";
 import prerenderPages from "./scripts/prerender-pages.mjs";
@@ -23,4 +23,34 @@ function seo() {
   };
 }
 
-export default defineConfig({ plugins: [vue(), seo(), prerenderPages()] });
+export default defineConfig(({ command, mode }) => {
+  const config = { plugins: [vue(), seo(), prerenderPages()] };
+  if (command !== "serve") return config;
+
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const upstream = env.VITE_API_URL || (env.VITE_SUPABASE_URL && new URL(
+    "/functions/v1/pacemate", env.VITE_SUPABASE_URL,
+  ).href);
+  if (!upstream) return config;
+
+  const endpoint = new URL(upstream);
+  const prefix = "/_pacemate-api";
+  const upstreamPath = endpoint.pathname.replace(/\/$/, "");
+  return {
+    ...config,
+    define: { "import.meta.env.VITE_PACEMATE_DEV_PROXY": JSON.stringify(prefix) },
+    server: {
+      proxy: {
+        [`^${prefix}/api/`]: {
+          target: endpoint.origin,
+          changeOrigin: true,
+          rewrite: path => upstreamPath + path.slice(prefix.length),
+          configure(proxy) {
+            // A same-origin browser request is forwarded as a server-to-server call.
+            proxy.on("proxyReq", request => request.removeHeader("origin"));
+          },
+        },
+      },
+    },
+  };
+});

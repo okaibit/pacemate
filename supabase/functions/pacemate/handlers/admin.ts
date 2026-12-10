@@ -35,6 +35,17 @@ export default handle(async(req,ctx)=>{
         (SELECT count(*)::int FROM public.matches WHERE intention='date' AND ended_at IS NULL) AS active_date_matches
     `);return json({metrics:metrics||{}});}
     if(section==='reports')return json({reports:await rows(`SELECT r.*,p.name,p.photos,p.suspended FROM public.reports r LEFT JOIN public.profiles p ON p.id=r.reported_id ORDER BY (r.status='open') DESC,r.id DESC LIMIT 100`)});
+    if(section==='guest-reports')return json({reports:await rows(`
+      SELECT r.id,r.reason,r.details,r.status,r.resolution,r.created_at,
+        g.name,g.country_code,g.suspended_at, reporter.name AS reporter_name,
+        CASE WHEN r.plan_id IS NULL THEN 'Personal chat' ELSE p.title END AS context,
+        m.body AS message
+      FROM public.pace_meet_reports r
+      JOIN public.pace_meet_guests g ON g.id=r.reported_id
+      JOIN public.pace_meet_guests reporter ON reporter.id=r.reporter_id
+      LEFT JOIN public.pace_meet_plans p ON p.id=r.plan_id
+      LEFT JOIN public.pace_meet_messages m ON m.id=r.message_id
+      ORDER BY (r.status='open') DESC,r.created_at DESC LIMIT 100`)});
     if(section==='blocks')return json({blocks:await rows(`SELECT b.blocker_id||':'||b.blocked_id AS id,b.*,p.name AS blocker_name,q.name AS blocked_name FROM public.blocks b JOIN public.profiles p ON p.id=b.blocker_id JOIN public.profiles q ON q.id=b.blocked_id ORDER BY b.created_at DESC LIMIT 100`)});
     if(section==='verifications'){
       const requests=await rows(`SELECT v.*,p.name,p.photos FROM public.verification_requests v JOIN public.profiles p ON p.id=v.user_id WHERE v.status='pending' ORDER BY v.created_at LIMIT 40`);
@@ -53,6 +64,18 @@ export default handle(async(req,ctx)=>{
     if(!['reviewed','dismissed'].includes(b.status))throw new HttpError(422,'Choose a resolution.');
     const updated=await rows(`UPDATE public.reports SET status=$2,resolution=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1 RETURNING id`,[Number(id),b.status,note,user.id]);
     if(!updated.length)throw new HttpError(404,'Report not found.');
+    return json({ok:true});
+  }
+  if(section==='guest-reports'){
+    if(!['reviewed','dismissed'].includes(b.status))throw new HttpError(422,'Choose a resolution.');
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw new HttpError(404,'Report not found.');
+    await transaction(async tx=>{
+      const [report]=await tx.unsafe(`UPDATE public.pace_meet_reports SET status=$2,resolution=$3,
+        reviewed_by=$4,reviewed_at=now() WHERE id=$1 AND status='open' RETURNING reported_id`,[id,b.status,note,user.id]);
+      if(!report)throw new HttpError(404,'Report is no longer open.');
+      if(b.status==='reviewed'&&b.suspend===true)await tx.unsafe(`UPDATE public.pace_meet_guests
+        SET suspended_at=coalesce(suspended_at,now()) WHERE id=$1`,[report.reported_id]);
+    });
     return json({ok:true});
   }
   if(section==='verifications'){

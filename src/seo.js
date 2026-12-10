@@ -1,6 +1,8 @@
 // Shared SEO/AEO content. Used by the landing page (visible FAQ), the router
 // (per-page meta tags) and vite.config.js (structured data + crawlable HTML).
 export const SITE_URL = "https://trypacemate.omejeelijahokai02.workers.dev";
+export const PACE_MEET_TITLE = "PaceMeet · Find people to play sports with";
+export const PACE_MEET_FAVICON = "/pace-meet-favicon.png";
 export const SITE_NAME = "Pacemate";
 export const DEFAULT_TITLE = "Find someone who shares your pace";
 export const DEFAULT_DESCRIPTION =
@@ -55,6 +57,7 @@ export const FAQ = [
 
 // Per-route descriptions; routes not listed fall back to DEFAULT_DESCRIPTION.
 export const DESCRIPTIONS = {
+  "/pace-meet": "Find people to run, ride, climb or play with. Browse club sessions and make plans on PaceMeet.",
   "/privacy": "How Pacemate collects, uses and protects your personal data.",
   "/terms": "The terms of service for using Pacemate.",
   "/safety": "Safety tips for meeting people from Pacemate, on and off the app.",
@@ -63,7 +66,7 @@ export const DESCRIPTIONS = {
   "/help": "Answers to common questions about using Pacemate, from matching and messages to safety and your account.",
 };
 
-export const INDEXABLE = ["/", "/signup", "/privacy", "/terms", "/safety", "/help"];
+export const INDEXABLE = ["/", "/pace-meet", "/signup", "/privacy", "/terms", "/safety", "/help"];
 
 export function structuredData() {
   const org = { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/favicon.svg` };

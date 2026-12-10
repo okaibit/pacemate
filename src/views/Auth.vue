@@ -17,6 +17,7 @@ const providers = ref({}), providersLoading = ref(false), providersError = ref("
 const titles = { login: "Back to your people.", signup: "Meet someone who shares your pace.", forgot: "Reset your password" };
 watch(()=>props.mode,()=>{err.value="";done.value="";password.value="";emailMethod.value=false;});
 const needsAcknowledgement = computed(() => !!session.user && !session.adultTermsAccepted);
+const nextDestination = computed(() => route.query.next ? internalHref(route.query.next) : null);
 const oauth = computed(() => Object.entries(providers.value).filter(([k, on]) => on && ["google", "github"].includes(k)).map(([k]) => k));
 
 function close(){if(!busy.value)router.push("/");}
@@ -40,7 +41,9 @@ async function acceptTerms() {
     await loadProfile();
     if (session.user?.id !== owner) throw new Error("Your account changed. Refresh this page.");
     if (!session.adultTermsAccepted) throw new Error("Could not verify your acknowledgement. Please try again.");
-    await router.replace(session.profile ? (route.query.next ? internalHref(route.query.next) : "/app/discover") : "/onboarding");
+    const next = nextDestination.value;
+    const onboarding = next ? { path: "/onboarding", query: { next } } : "/onboarding";
+    await router.replace(session.profile ? next || "/app/discover" : onboarding);
   } catch (e) { err.value = explain(e); }
   finally { busy.value = false; }
 }
@@ -133,7 +136,7 @@ async function submit() {
      <p v-if="err" class="error" role="alert">{{ err }}</p>
     </template>
     <RouterLink v-if="mode!=='forgot'" class="help-link" to="/forgot">Trouble logging in?</RouterLink>
-    <p class="switch-mode"><template v-if="mode==='signup'">Already a member? <RouterLink to="/login">Log in</RouterLink></template><template v-else-if="mode==='login'">New here? <RouterLink to="/signup">Create an account</RouterLink></template><RouterLink v-else to="/login">Back to log in</RouterLink></p>
+    <p class="switch-mode"><template v-if="mode==='signup'">Already a member? <RouterLink :to="{ path: '/login', query: { next: nextDestination || undefined } }">Log in</RouterLink></template><template v-else-if="mode==='login'">New here? <RouterLink :to="{ path: '/signup', query: { next: nextDestination || undefined } }">Create an account</RouterLink></template><RouterLink v-else to="/login">Back to log in</RouterLink></p>
    </section>
   </Modal>
  </main>

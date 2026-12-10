@@ -7,5 +7,5 @@ watch(() => session.user, user => {
 });
 </script>
 <template>
-  <RouterView v-if="session.ready && (!router.currentRoute.value.meta.auth || session.user)" />
+  <RouterView v-if="router.currentRoute.value.meta.campaign || (session.ready && (!router.currentRoute.value.meta.auth || session.user))" />
 </template>

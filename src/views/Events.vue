@@ -5,6 +5,7 @@ import {api,formatEventTime} from '../api.js';
 import {session} from '../auth.js';
 import {EVENT_KINDS,CITIES,REGIONS,regionOf} from '../options.js';
 import {defaultSessionCity,isExampleSession,sessionDetails} from '../session-list.js';
+import {activityQuestion} from '../pace-meet/meetups.js';
 import Avatar from '../components/Avatar.vue';
 
 const route=useRoute();
@@ -33,7 +34,10 @@ async function load(append=false){
 }
 async function loadClubs(){try{const result=await api('/api/clubs?owned=1');clubs.value=result.clubs||[];}catch{clubs.value=[];}}
 onMounted(async()=>{
-  if(canManage.value)loadClubs();
+  if(canManage.value){
+    loadClubs();
+    if(route.query.host==='1'&&!route.query.event)start();
+  }
   await load();
   await nextTick();
   initialized=true;
@@ -45,7 +49,15 @@ watch(()=>route.query.event,()=>{
 watch([city,region],()=>{if(initialized)load();});
 const regions=computed(()=>[...Object.keys(REGIONS),'Other'].filter(r=>cities.value.some(c=>regionOf(c)===r)));
 const regionCities=computed(()=>cities.value.filter(c=>!region.value||regionOf(c)===region.value));
-function start(){editing.value=null;Object.assign(f,blank());if(route.query.clubId)f.clubId=String(route.query.clubId);creating.value=true;formError.value='';}
+function start(){
+  editing.value=null;
+  Object.assign(f,blank());
+  if(route.query.clubId)f.clubId=String(route.query.clubId);
+  const question=route.query.host==='1'&&activityQuestion(route.query.activity);
+  if(question){f.kind=route.query.activity;f.title=question;}
+  creating.value=true;
+  formError.value='';
+}
 function edit(e){editing.value=e.id;const d=new Date(e.startsAt);Object.assign(f,{title:e.title,kind:e.kind,city:e.city,location:e.location,startsAt:new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16),weekly:e.weekly,capacity:e.capacity||'',description:e.description,clubId:e.clubId||'',pace:e.pace||'',distance:e.distance||'',level:e.level||''});creating.value=true;formError.value='';window.scrollTo({top:0,behavior:'smooth'});}
 async function save(){
   if(busy.value)return;busy.value=true;formError.value='';
